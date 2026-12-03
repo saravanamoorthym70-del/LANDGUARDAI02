@@ -54,6 +54,12 @@ npm install
 npm run dev
 ```
 
+## Deploy to Render
+
+The repository root contains a `render.yaml` Blueprint for the frontend and API. Push this project to the Git repository you want to deploy, then create a Blueprint in the [Render dashboard](https://dashboard.render.com/) and select that repository. Render builds both services and generates the API signing secret. The backend uses a persistent disk for its SQLite accounts and records; Render requires a paid web service for persistent disks. Review the plan and disk cost shown by Render before creating the services.
+
+The UI is published at its own Render URL and the API at a separate URL. The Blueprint wires the API URL into the UI build and allows that UI origin through backend CORS. The API health check uses `/health`.
+
 ### Tests
 
 ```bash

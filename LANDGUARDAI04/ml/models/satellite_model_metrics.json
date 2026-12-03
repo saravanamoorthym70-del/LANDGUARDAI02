@@ -1,0 +1,150 @@
+{
+  "model_type": "HistGradientBoostingClassifier",
+  "target_column": "Decision",
+  "positive_class": 1,
+  "input_features": [
+    "aspect",
+    "curvature",
+    "elevation",
+    "fdr",
+    "plan_curvature",
+    "profile_curvature",
+    "slope",
+    "spi",
+    "tri",
+    "twi",
+    "ASM",
+    "Contrast",
+    "Dissimilarity",
+    "Energy",
+    "Entropy",
+    "GLCMCorrelation",
+    "GLCMMean",
+    "Homogeneity",
+    "ARVI",
+    "BSI",
+    "EVI",
+    "GNDVI",
+    "GRVI",
+    "MSAVI",
+    "NDVI",
+    "NDWI",
+    "SAVI",
+    "mNDMI",
+    "mNDWI"
+  ],
+  "feature_count": 29,
+  "source_files": {
+    "Karnataka": "dataset.csv",
+    "Maharashtra": "dataset.csv"
+  },
+  "source_data": {
+    "Karnataka": {
+      "rows_seen": 1000000,
+      "eligible_rows": 1000000,
+      "excluded_rows": 0,
+      "rows_with_missing_features": 251311,
+      "missing_feature_cells": 252181,
+      "eligible_class_counts": {
+        "0": 955649,
+        "1": 44351
+      },
+      "spatial_holdout_class_counts": {
+        "0": 299436,
+        "1": 8184
+      }
+    },
+    "Maharashtra": {
+      "rows_seen": 500000,
+      "eligible_rows": 500000,
+      "excluded_rows": 0,
+      "rows_with_missing_features": 0,
+      "missing_feature_cells": 0,
+      "eligible_class_counts": {
+        "0": 447077,
+        "1": 52923
+      },
+      "spatial_holdout_class_counts": {
+        "0": 82191,
+        "1": 21481
+      }
+    }
+  },
+  "sampling": {
+    "method": "uniform reservoir sampling of training rows per source/class; all spatial holdout rows retained for evaluation",
+    "max_rows_per_source_class_training_group": 100000,
+    "sampled_training_rows": 267609,
+    "training_rows": 267609,
+    "spatial_holdout_rows": 411292
+  },
+  "validation": {
+    "method": "20% deterministic holdout of 0.02-degree coordinate blocks per source; coordinates are excluded from model features",
+    "rows": 411292,
+    "class_counts": {
+      "0": 381627,
+      "1": 29665
+    },
+    "roc_auc": 0.8820794425381207,
+    "average_precision": 0.3993579740119593,
+    "brier_score": 0.1536610617449245,
+    "threshold": 0.5,
+    "accuracy": 0.7761711873802554,
+    "balanced_accuracy": 0.814704659290238,
+    "precision": 0.22489903176310824,
+    "recall": 0.8597336929040957,
+    "f1": 0.35653225411869965,
+    "confusion_matrix": {
+      "true_negative": 293729,
+      "false_positive": 87898,
+      "false_negative": 4161,
+      "true_positive": 25504
+    },
+    "per_source": {
+      "Karnataka": {
+        "rows": 307620,
+        "class_counts": {
+          "0": 299436,
+          "1": 8184
+        },
+        "roc_auc": 0.802353438720252,
+        "average_precision": 0.24231911200715645,
+        "brier_score": 0.1795662010274115,
+        "threshold": 0.5,
+        "accuracy": 0.7378421429035823,
+        "balanced_accuracy": 0.7409619503043042,
+        "precision": 0.07196105998133337,
+        "recall": 0.7442570869990225,
+        "f1": 0.1312333696015168,
+        "confusion_matrix": {
+          "true_negative": 220884,
+          "false_positive": 78552,
+          "false_negative": 2093,
+          "true_positive": 6091
+        }
+      },
+      "Maharashtra": {
+        "rows": 103672,
+        "class_counts": {
+          "0": 82191,
+          "1": 21481
+        },
+        "roc_auc": 0.9568245000440999,
+        "average_precision": 0.8243389925242824,
+        "brier_score": 0.07679422261691846,
+        "threshold": 0.5,
+        "accuracy": 0.8899027702754843,
+        "balanced_accuracy": 0.8950090648814781,
+        "precision": 0.6750234709134532,
+        "recall": 0.9037288766817188,
+        "f1": 0.7728105095541401,
+        "confusion_matrix": {
+          "true_negative": 72845,
+          "false_positive": 9346,
+          "false_negative": 2068,
+          "true_positive": 19413
+        }
+      }
+    }
+  },
+  "score_semantics": "satellite/terrain screening score; not a calibrated event probability"
+}

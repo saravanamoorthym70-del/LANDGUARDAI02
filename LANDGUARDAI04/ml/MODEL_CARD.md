@@ -9,6 +9,30 @@
 - Current training table: 728 rows, comprising 79 NASA catalog events reported as `exact` or <=1 km uncertainty and 649 background/pseudo-absence rows.
 - Background rows are not verified non-landslide observations. No temporal-negative samples have been added.
 
+## Auxiliary satellite/terrain model
+
+The separate `ml/models/satellite_landslide_model.pkl` artifact is trained from
+the supplied Karnataka and Maharashtra `dataset.csv` files, using their
+`Decision` column (1 = positive, 0 = negative). It uses the 29 feature columns
+shared by both files; latitude and longitude are reserved for spatial splitting
+and are not model inputs. The trainer reads both datasets in chunks, caps each
+source/class training group at 100,000 rows, and retains all holdout rows.
+
+The run used 267,609 training samples and 411,292 samples from a deterministic
+20% holdout of 0.02-degree coordinate blocks. Overall holdout ROC-AUC was
+0.882 and average precision was 0.399. The per-source results differed:
+Karnataka ROC-AUC / average precision was 0.802 / 0.242, while Maharashtra was
+0.957 / 0.824. In particular, this gap means pooled metrics should not be read
+as evidence that the model transfers reliably between regions. Karnataka had
+251,311 rows with at least one missing feature (mostly `twi`); those values
+were retained and handled by the estimator rather than silently dropping the
+rows.
+
+This is a screening model trained from the datasets' supplied pixel-level
+labels, not a calibrated landslide probability. The artifact has a different
+input schema from the weather-based live predictor and is not loaded by
+`backend/ml_predictor.py`.
+
 ## Validation
 
 The training script compares four classifiers with leave-one-state-out validation. Every row from the held-out state is excluded from that fold's training set. It also reports 5-fold spatial-group validation using 0.5-degree coordinate blocks and a chronological 80/20 holdout. Candidate selection for the chronological holdout uses only the earlier training period. State folds without both classes are excluded from state-level discrimination averages.

@@ -105,3 +105,27 @@ in `backend/risk_engine.py`, and `/health` reports
 that mode are tagged `"mode": "rule_based_fallback"` in the API
 response so the frontend/judges can tell the difference from real ML
 predictions (`"mode": "ml_model"`).
+
+## Separate satellite/terrain model
+
+The Karnataka and Maharashtra remote-sensing datasets use a different input
+schema (`Decision`, spectral indices, and terrain features) from the current
+weather-based live predictor. To avoid breaking live predictions, train them
+as a separate model artifact:
+
+```powershell
+python -m ml.scripts.train_satellite_model `
+  --karnataka "C:\Users\Dell\Downloads\Karnataka\Karnataka\dataset.csv" `
+  --maharashtra "C:\Users\Dell\Downloads\Maharashtra\Maharashtra\dataset.csv"
+```
+
+The trainer uses shared feature columns, excludes coordinates from model
+inputs, streams the large CSVs in chunks, and caps each source/class training
+group at 100,000 rows while retaining all spatial holdout rows for evaluation.
+It reports evaluation on a deterministic holdout of 0.02-degree coordinate
+blocks per source and saves
+`ml/models/satellite_landslide_model.pkl` plus
+`ml/models/satellite_model_metrics.json`. This auxiliary artifact is not loaded
+by `backend/ml_predictor.py`; serving it in the application requires adding a
+source for its satellite/terrain features to the prediction flow. Its output is
+a screening score, not a calibrated event probability.

@@ -5,12 +5,21 @@ from datetime import date, datetime, timedelta
 
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, params
+from fastapi import Depends, FastAPI, HTTPException, Query, params
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 import requests
 import numpy as np
 
+from backend.auth import (
+    authenticate_user,
+    create_access_token,
+    create_user,
+    decode_token,
+    get_current_user,
+    init_auth_db,
+    oauth2_scheme,
+)
 from backend.ml_predictor import predict_risk, model_is_loaded
 from backend.record_store import (
     create_record,
@@ -35,6 +44,7 @@ app = FastAPI(
 )
 
 init_db()
+init_auth_db()
 
 HISTORICAL_EVENTS_CSV = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -101,6 +111,50 @@ class LiveRecordRequest(BaseModel):
     elevation_m: float | None = Field(default=None, ge=-500, le=9000)
     slope_deg: float | None = Field(default=None, ge=0, le=90)
     raw_result: dict[str, Any] = Field(default_factory=dict)
+
+
+# ============================================================
+# AUTH REQUEST / RESPONSE MODELS
+# ============================================================
+
+class UserRegister(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    full_name: str | None = Field(default=None, max_length=100)
+
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: dict[str, Any]
+
+
+class UserResponse(BaseModel):
+    id: str
+    username: str
+    email: str
+    full_name: str | None
+    role: str
+    is_active: bool
+    created_at: str
+
+
+def _user_response(user: dict[str, Any]) -> UserResponse:
+    return UserResponse(
+        id=user["id"],
+        username=user["username"],
+        email=user["email"],
+        full_name=user.get("full_name"),
+        role=user.get("role", "viewer"),
+        is_active=bool(user.get("is_active")),
+        created_at=user["created_at"],
+    )
 
 
 def _get_nasa_power_daily_environment(latitude: float, longitude: float):
@@ -203,6 +257,52 @@ def health():
         "status": "healthy",
         "model": "loaded" if model_is_loaded() else "unavailable (rule-based fallback active)"
     }
+
+
+# ============================================================
+# AUTHENTICATION
+# ============================================================
+
+@app.post("/auth/register", status_code=201, response_model=TokenResponse)
+def register_user(data: UserRegister):
+    try:
+        user = create_user(
+            username=data.username,
+            email=data.email,
+            password=data.password,
+            full_name=data.full_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    access_token = create_access_token(data={"sub": user["username"]})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": _user_response(user).model_dump(),
+    }
+
+
+@app.post("/auth/login", response_model=TokenResponse)
+def login_user(data: UserLogin):
+    user = authenticate_user(data.username, data.password)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token = create_access_token(data={"sub": user["username"]})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": _user_response(user).model_dump(),
+    }
+
+
+@app.get("/auth/me", response_model=UserResponse)
+def get_current_user_profile(current_user: dict[str, Any] = Depends(get_current_user)):
+    return _user_response(current_user)
 
 
 # ============================================================

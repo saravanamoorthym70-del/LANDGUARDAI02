@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+import {
   Loader2,
   CheckCircle2,
   XCircle,
@@ -20,10 +27,16 @@ import {
   History,
   Trash2,
   RefreshCw,
+  LogOut,
+  User,
 } from "lucide-react";
 
 import "./App.css";
+import "./Auth.css";
 import RiskMap from "./RiskMap";
+import { AuthProvider, useAuth } from "./authContext";
+import Login from "./Login";
+import Register from "./Register";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 const RECORDS_STORAGE_KEY = "landguard-live-records-v1";
@@ -139,7 +152,8 @@ function BrandMark({ size = 28 }) {
   );
 }
 
-function DashboardHeader({ activeView, onNavigate, systemStatus }) {
+function DashboardHeader({ activeView, onNavigate, systemStatus, user }) {
+  const { logout } = useAuth();
   const items = [
     { id: "home", label: "Dashboard" },
     { id: "historical", label: "Historical Data" },
@@ -175,6 +189,13 @@ function DashboardHeader({ activeView, onNavigate, systemStatus }) {
           <div className={`header-status ${systemStatus === "Backend unavailable" ? "is-offline" : ""}`}>
             <span className={`status-dot ${systemStatus === "Backend unavailable" ? "is-offline" : systemStatus === "Checking status" ? "is-checking" : ""}`} />
             {systemStatus}
+          </div>
+          <div className="user-profile">
+            <span className="user-greeting">{user?.username}</span>
+            <button type="button" className="logout-button" onClick={logout}>
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </button>
           </div>
           {activeView !== "home" && (
             <button className="back-button" type="button" onClick={() => onNavigate("home")}>
@@ -254,12 +275,28 @@ function getRainfallChartData(liveRisk) {
 }
 
 // ============================================================
+// PROTECTED ROUTE — requires authentication
+// ============================================================
+
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return null;
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+  return children;
+}
+
+// ============================================================
 // MAIN APP
 // ============================================================
 
-export default function App() {
+export function DashboardComponent() {
   const [activeView, setActiveView] = useState("home");
   const [systemStatus, setSystemStatus] = useState("Checking status");
+  const { user } = useAuth();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -831,7 +868,7 @@ export default function App() {
   if (activeView === "home") {
     return (
       <div className="dashboard landing-page">
-        <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} />
+        <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} user={user} />
 
         <main>
           <section className="hero-section landing-hero">
@@ -883,7 +920,7 @@ export default function App() {
   if (activeView === "historical") {
     return (
       <div className="dashboard historical-page">
-        <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} />
+        <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} user={user} />
 
         <main className="main-container">
           <section className="page-intro">
@@ -915,7 +952,7 @@ export default function App() {
           HEADER
       ====================================================== */}
 
-      <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} />
+      <DashboardHeader activeView={activeView} onNavigate={setActiveView} systemStatus={systemStatus} user={user} />
 
       {/* ======================================================
           HERO
@@ -2027,5 +2064,28 @@ export default function App() {
       </footer>
 
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardComponent />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
